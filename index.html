@@ -21,10 +21,10 @@
   })();
 </script>
 <script>
-  if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-    document.documentElement.classList.add("js");
-    setTimeout(function(){ if(!window.__ready) document.documentElement.classList.remove("js"); }, 3000);
-  }
+  document.documentElement.classList.add("js");
+  document.addEventListener("DOMContentLoaded", function(){
+    setTimeout(function(){ if(!window.__ready) document.documentElement.classList.remove("js"); }, 2500);
+  });
 </script>
 <style>
   :root{
@@ -123,6 +123,33 @@
   .theme-toggle .sun{transform:translateY(130%) rotate(90deg);opacity:0}
   html[data-theme="light"] .theme-toggle .sun{transform:none;opacity:1}
   html[data-theme="light"] .theme-toggle .moon{transform:translateY(-130%) rotate(-90deg);opacity:0}
+
+
+  /* ---------- click / tap interactions ---------- */
+  .btn,.filters button,.nav ul a,.go,.theme-toggle,.mail button,.logo,.card,.cert,.skill,.shot,.lb button{-webkit-tap-highlight-color:transparent}
+  .btn,.filters button,.nav ul a,.go,.theme-toggle,.mail button{position:relative;overflow:hidden;isolation:isolate}
+  .ripple{position:absolute;z-index:-1;border-radius:50%;pointer-events:none;background:currentColor;opacity:.22;transform:scale(0);animation:ripple .65s var(--ease) forwards}
+  .btn.primary .ripple,.mail button .ripple{background:var(--accent);opacity:.55}
+  @keyframes ripple{to{transform:scale(1);opacity:0}}
+  .btn:active,.filters button:active,.go:active,.theme-toggle:active,.mail button:active{scale:.95;transition:scale .12s}
+  .btn,.filters button,.go,.theme-toggle,.mail button{transition-property:transform,background,color,border-color,scale}
+  .card.tap,.cert.tap,.skill.tap{animation:tap .55s var(--ease)}
+  @keyframes tap{0%{scale:1}35%{scale:.985}100%{scale:1}}
+  .card.tap::before,.card.tap::after{opacity:1}
+  .cert.tap,.skill.tap{border-color:var(--accent)}
+  .theme-toggle.spin svg{animation:spin .7s var(--ease)}
+  @keyframes spin{from{rotate:-180deg}to{rotate:0deg}}
+  .btn.done{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}
+  .btn .tick{display:inline-block;animation:tick .5s var(--ease)}
+  @keyframes tick{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
+  .mail button.ok{animation:okpop .5s var(--ease)}
+  @keyframes okpop{40%{scale:1.12}100%{scale:1}}
+  section.flash .label{animation:flash 1.2s var(--ease)}
+  @keyframes flash{0%,100%{letter-spacing:.06em}30%{letter-spacing:.2em;color:var(--accent2)}}
+  .logo b{transition:transform .5s var(--ease),border-color .3s,background .3s}
+  .logo:active b{transform:rotate(-180deg) scale(.9)}
+  /* theme switch: circular reveal */
+  ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 
   /* ---------- hero ---------- */
   .hero{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:center;padding:120px 0 80px;overflow:hidden}
@@ -388,10 +415,7 @@
   .js #net{opacity:0;transition:opacity 2s ease .2s}
   .js .hero.loaded #net{opacity:.55}
 
-  @media (prefers-reduced-motion:reduce){
-    *,*::before,*::after{animation:none!important;transition:none!important}
-    html{scroll-behavior:auto}
-  }
+
 
   /* ---------- responsive ---------- */
   @media(max-width:980px){
@@ -1022,11 +1046,6 @@
       var y = window.scrollY, h = document.documentElement.scrollHeight - window.innerHeight;
       navbar.classList.toggle("scrolled", y > 20);
       bar.style.transform = "scaleX(" + (h > 0 ? Math.min(y / h, 1) : 0) + ")";
-      if(animated){
-        var half = mq.scrollWidth / 2;
-        var x = -(((y * 0.35) % half) + half) % half;
-        mq.style.transform = "translateX(" + x + "px)";
-      }
       ticking = false;
     });
   }
@@ -1210,6 +1229,82 @@
     }catch(e){}
   })();
 
+
+  // ---------- click / tap animations ----------
+  (function(){
+    function ripple(el, e){
+      var r = el.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
+      var x = (e.clientX || r.left + r.width / 2) - r.left, y = (e.clientY || r.top + r.height / 2) - r.top;
+      var s = document.createElement("span"); s.className = "ripple";
+      s.style.width = s.style.height = d + "px"; s.style.left = (x - d / 2) + "px"; s.style.top = (y - d / 2) + "px";
+      el.appendChild(s); setTimeout(function(){ s.remove(); }, 700);
+    }
+    document.addEventListener("pointerdown", function(e){
+      var el = e.target.closest(".btn, .filters button, .nav ul a, .go, .theme-toggle, .mail button");
+      if(el) ripple(el, e);
+      var box = e.target.closest(".card, .cert, .skill");
+      if(box){
+        var r = box.getBoundingClientRect();
+        box.style.setProperty("--mx", (e.clientX - r.left) + "px");
+        box.style.setProperty("--my", (e.clientY - r.top) + "px");
+        box.classList.remove("tap"); void box.offsetWidth; box.classList.add("tap");
+        setTimeout(function(){ box.classList.remove("tap"); }, 600);
+      }
+    });
+
+    // download CV feedback
+    document.querySelectorAll("[data-cv]").forEach(function(a){
+      a.addEventListener("click", function(){
+        if(a.classList.contains("done")) return;
+        var html = a.innerHTML;
+        a.classList.add("done");
+        a.innerHTML = '<span class="tick">&#10003;</span> Downloading';
+        setTimeout(function(){ a.classList.remove("done"); a.innerHTML = html; }, 1800);
+      });
+    });
+
+    // copy email pop
+    var cb = document.getElementById("copy");
+    if(cb) cb.addEventListener("click", function(){ cb.classList.remove("ok"); void cb.offsetWidth; cb.classList.add("ok"); });
+
+    // in-page links: smooth scroll + highlight the section label
+    document.querySelectorAll('a[href^="#"]').forEach(function(a){
+      a.addEventListener("click", function(e){
+        var id = a.getAttribute("href"); if(id.length < 2) return;
+        var t = document.querySelector(id); if(!t) return;
+        e.preventDefault();
+        var y0 = window.scrollY, y1 = t.getBoundingClientRect().top + y0 - 80, t0 = null, dur = Math.min(1400, 500 + Math.abs(y1 - y0) * .25);
+        document.documentElement.style.scrollBehavior = "auto";
+        function step(ts){
+          if(!t0) t0 = ts;
+          var p = Math.min((ts - t0) / dur, 1), k = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          window.scrollTo(0, y0 + (y1 - y0) * k);
+          if(p < 1) requestAnimationFrame(step);
+          else {
+            document.documentElement.style.scrollBehavior = "";
+            history.replaceState(null, "", id);
+            t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
+          }
+        }
+        requestAnimationFrame(step);
+      });
+    });
+
+    // marquee: always moving, faster while scrolling
+    var mq = document.getElementById("mq");
+    if(mq){
+      var off = 0, lastY = window.scrollY, last = performance.now();
+      (function loop(now){
+        var dt = Math.min(now - last, 50); last = now;
+        var dy = Math.abs(window.scrollY - lastY); lastY = window.scrollY;
+        off += dt * .04 + dy * .35;
+        var half = mq.scrollWidth / 2;
+        if(half > 0) mq.style.transform = "translateX(" + (-(off % half)) + "px)";
+        requestAnimationFrame(loop);
+      })(last);
+    }
+  })();
+
   // ---------- light / dark mode ----------
   (function(){
     var root = document.documentElement, btn = document.getElementById("themeToggle"),
@@ -1220,10 +1315,18 @@
       if(btn) btn.setAttribute("aria-label", t === "light" ? "Switch to dark mode" : "Switch to light mode");
     }
     apply(root.getAttribute("data-theme") === "light" ? "light" : "dark");
-    if(btn) btn.addEventListener("click", function(){
+    if(btn) btn.addEventListener("click", function(e){
       var t = root.getAttribute("data-theme") === "light" ? "dark" : "light";
-      apply(t);
-      try{ localStorage.setItem("theme", t); }catch(e){}
+      try{ localStorage.setItem("theme", t); }catch(err){}
+      btn.classList.remove("spin"); void btn.offsetWidth; btn.classList.add("spin");
+      if(!document.startViewTransition){ apply(t); return; }
+      var r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      var R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      document.startViewTransition(function(){ apply(t); }).ready.then(function(){
+        document.documentElement.animate(
+          {clipPath:["circle(0px at " + x + "px " + y + "px)", "circle(" + R + "px at " + x + "px " + y + "px)"]},
+          {duration:650, easing:"cubic-bezier(.65,0,.35,1)", pseudoElement:"::view-transition-new(root)"});
+      });
     });
   })();
 
